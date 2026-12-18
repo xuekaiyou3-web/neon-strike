@@ -14,7 +14,7 @@ html.touchMode,html.touchMode body{touch-action:none}#touchUI{display:none;posit
 <div id="ui">
   <div id="achievementToast"><strong></strong><span></span></div>
   <div id="hud">
-    <div id="stats" class="panel">生命 <span id="health">100</span><br>护盾 <span id="shield">0</span><br>得分 <span id="score">0</span><br>击杀 <span id="kills">0</span><br>最高 <span id="best">0</span><br><span id="doubleScore">双倍星 0秒</span><br><span id="streakInfo">连杀 0</span><br><span class="upgradeText">强化 <span id="upgradeList">无</span></span></div>
+    <div id="stats" class="panel">生命 <span id="health">100</span><br>护盾 <span id="shield">0</span><br>得分 <span id="score">0</span><br>击杀 <span id="kills">0</span><br>最高 <span id="best">0</span><br><span id="doubleScore">双倍星 0秒</span><br><span id="streakInfo">连杀 0</span><br><span id="dailyHud">今日挑战</span><br><span class="upgradeText">强化 <span id="upgradeList">无</span></span></div>
     <div id="wave" class="panel"><span id="waveTitle">第 1 波</span><br><span id="remaining">敌人 0</span><br><span id="phase">黄昏</span> · <span id="weather">天气</span></div>
     <div id="bossHud"><div id="bossTitle">NEON STRIKE · BOSS</div><div id="bossTrack"><div id="bossFill"></div><i id="bossTick65"></i><i id="bossTick35"></i></div></div>
     <canvas id="minimap" width="300" height="300"></canvas>
@@ -49,14 +49,14 @@ let health=100,score=0,kills=0,botKills=0,wave=0,best=Number(localStorage.getIte
 let playerVel=new THREE.Vector3(),verticalVel=0,onGround=true,yaw=0,pitch=0;
 let enemies=[],enemyMeshes=[],particles=[],tracers=[],obstacles=[],explosionQueue=[],processingExplosions=false;
 let rockets=[],pickups=[],damageNumbers=[];
-let barrels=[],barrelMeshes=[],jumpPads=[],shockwaves=[],hostileProjectiles=[],orbitalStrikes=[],orbitalBeams=[];
+let barrels=[],barrelMeshes=[],jumpPads=[],shockwaves=[],hostileProjectiles=[],orbitalStrikes=[],orbitalBeams=[],mortarShells=[],mortarWarnings=[];
 let spawnLeft=0,spawnTimer=0,breakTimer=0,noticeTimer=0,reloadTimer=0,hitTimer=0,shotCooldown=0,damageFlash=0,shake=0;
 let aim=false,streakCount=0,streakTimer=0,minimapTimer=0,padCooldown=0,fovKick=0;
 let hemi,sun,phaseValue=.08,phaseTarget=.08,phaseName="黄昏",nightFactor=0;
 let weatherType="rain",weatherSystem=null;
 let bossHitFlash=0,seenEnemyTypes=new Set(),bossSpawnPending=false,regularSpawnCount=0,eliteSpawnIndex=0,regularSpawnTotal=0;
 const keys={},mat=(color,emissive=0)=>new THREE.MeshStandardMaterial({color,roughness:.7,metalness:.12,emissive,emissiveIntensity:.45});
-const materials={floor:mat(0x273747),wall:mat(0x405468),cyan:mat(0x16cfe8,0x087a92),red:mat(0xff4057,0x681321),orange:mat(0xffa12e,0x713300),purple:mat(0xb365ff,0x471478),boss:mat(0xc42d52,0x6f1024),bomber:mat(0xd8b327,0x665000),shield:mat(0x1de8ff,0x087c91),healer:mat(0x45ff91,0x087a39),diver:mat(0xff4dc8,0x7a1456),gold:mat(0xffd454,0x8b5e00)};
+const materials={floor:mat(0x273747),wall:mat(0x405468),cyan:mat(0x16cfe8,0x087a92),red:mat(0xff4057,0x681321),orange:mat(0xffa12e,0x713300),purple:mat(0xb365ff,0x471478),boss:mat(0xc42d52,0x6f1024),bomber:mat(0xd8b327,0x665000),shield:mat(0x1de8ff,0x087c91),healer:mat(0x45ff91,0x087a39),diver:mat(0xff4dc8,0x7a1456),stalker:mat(0x4adfff,0x0b6b9a),mortar:mat(0xff7946,0x7a230b),gold:mat(0xffd454,0x8b5e00)};
 const weapons=[
  {name:"突击步枪",mag:30,ammo:30,damage:24,rate:.105,reload:1.25,spread:.009,pellets:1,auto:true},
  {name:"霰弹枪",mag:8,ammo:8,damage:13,rate:.78,reload:1.55,spread:.095,pellets:8,auto:false},
@@ -79,18 +79,36 @@ const achievementDefs=[
  {id:"sniperHeadshots",name:"狙击爆头",desc:"累计使用狙击枪爆头 10 次",condition:"累计狙击爆头 0/10"},
  {id:"pickups",name:"补给猎人",desc:"累计拾取 20 个掉落",condition:"累计拾取 0/20"},
  {id:"cleanWave",name:"无伤波次",desc:"无伤清完任意一波",condition:"单局无伤清完一波"},
- {id:"score10000",name:"万分战士",desc:"在单局游戏中获得 10000 分",condition:"单局得分达到 10000"}
+ {id:"score10000",name:"万分战士",desc:"在单局游戏中获得 10000 分",condition:"单局得分达到 10000"},
+ {id:"endless10",name:"无尽远征",desc:"无尽模式抵达第 10 波",condition:"无尽模式到达第 10 波"},
+ {id:"stalkerKills",name:"潜行者猎手",desc:"累计击杀 10 名潜行者",condition:"累计潜行者击杀 0/10"},
+ {id:"mortarKills",name:"炮火终结者",desc:"累计击杀 10 名迫击炮手",condition:"累计迫击炮手击杀 0/10"},
+ {id:"dailyComplete",name:"每日先锋",desc:"完成一次每日挑战",condition:"完成每日挑战"},
+ {id:"botsWin",name:"假人制霸",desc:"赢得一场假人对战",condition:"赢得假人对战"}
 ];
-function loadAchievementData(){try{const v=JSON.parse(localStorage.getItem("neonStrikeAchievements")||"{}"),u=v&&v.unlocked&&typeof v.unlocked==="object"?v.unlocked:{},t=v&&v.totals&&typeof v.totals==="object"?v.totals:{},n=k=>Number.isFinite(Number(t[k]))?Math.max(0,Number(t[k])):0;return{unlocked:u,totals:{barrelKills:n("barrelKills"),sniperHeadshots:n("sniperHeadshots"),pickups:n("pickups")}}}catch(e){return{unlocked:{},totals:{barrelKills:0,sniperHeadshots:0,pickups:0}}}}
+function loadAchievementData(){try{const v=JSON.parse(localStorage.getItem("neonStrikeAchievements")||"{}"),u=v&&v.unlocked&&typeof v.unlocked==="object"?v.unlocked:{},t=v&&v.totals&&typeof v.totals==="object"?v.totals:{},n=k=>Number.isFinite(Number(t[k]))?Math.max(0,Number(t[k])):0;return{unlocked:u,totals:{barrelKills:n("barrelKills"),sniperHeadshots:n("sniperHeadshots"),pickups:n("pickups"),stalkerKills:n("stalkerKills"),mortarKills:n("mortarKills")}}}catch(e){return{unlocked:{},totals:{barrelKills:0,sniperHeadshots:0,pickups:0,stalkerKills:0,mortarKills:0}}}}
 function saveAchievementData(){try{localStorage.setItem("neonStrikeAchievements",JSON.stringify(achievementData))}catch(e){}}
 function achievementUnlockedCount(){return achievementDefs.filter(a=>achievementData.unlocked[a.id]).length}
-function achievementCondition(a){const t=achievementData.totals;if(a.id==="barrelKills")return"累计油桶击杀 "+Math.min(10,t.barrelKills)+"/10";if(a.id==="sniperHeadshots")return"累计狙击爆头 "+Math.min(10,t.sniperHeadshots)+"/10";if(a.id==="pickups")return"累计拾取 "+Math.min(20,t.pickups)+"/20";return a.condition}
+function achievementCondition(a){const t=achievementData.totals;if(a.id==="barrelKills")return"累计油桶击杀 "+Math.min(10,t.barrelKills)+"/10";if(a.id==="sniperHeadshots")return"累计狙击爆头 "+Math.min(10,t.sniperHeadshots)+"/10";if(a.id==="pickups")return"累计拾取 "+Math.min(20,t.pickups)+"/20";if(a.id==="stalkerKills")return"累计潜行者击杀 "+Math.min(10,t.stalkerKills)+"/10";if(a.id==="mortarKills")return"累计迫击炮手击杀 "+Math.min(10,t.mortarKills)+"/10";return a.condition}
 function renderAchievements(){const el=$("achievementList");if(!el)return;el.innerHTML=achievementDefs.map(a=>{const u=!!achievementData.unlocked[a.id];return`<div class="achievementItem${u?" unlocked":""}"><strong>${u?"✓ ":""}${a.name}</strong><span>${a.desc} · ${u?"已解锁":achievementCondition(a)}</span></div>`}).join("")}
 function showAchievementToast(){if(!achievementToastQueue.length){achievementToastActive=false;return}achievementToastActive=true;const a=achievementToastQueue.shift(),el=$("achievementToast");el.querySelector("strong").textContent="成就解锁 · "+a.name;el.querySelector("span").textContent=a.desc;el.classList.remove("show");void el.offsetWidth;el.classList.add("show");playTone(880,.12,"triangle",.07);playTone(1320,.18,"sine",.04);setTimeout(()=>{el.classList.remove("show");setTimeout(showAchievementToast,240)},3000)}
 function achievementUnlock(id){const a=achievementDefs.find(v=>v.id===id);if(!a||achievementData.unlocked[id])return;achievementData.unlocked[id]=Date.now();saveAchievementData();achievementToastQueue.push(a);renderAchievements();if(!achievementToastActive)showAchievementToast()}
-function checkAchievements(){if(kills>=1)achievementUnlock("firstKill");if(kills>=50)achievementUnlock("kills50");if(kills>=100)achievementUnlock("kills100");if(wave>=5)achievementUnlock("wave5");if(wave>=10)achievementUnlock("wave10");if(score>=10000)achievementUnlock("score10000");const t=achievementData.totals;if(t.barrelKills>=10)achievementUnlock("barrelKills");if(t.sniperHeadshots>=10)achievementUnlock("sniperHeadshots");if(t.pickups>=20)achievementUnlock("pickups")}
+function checkAchievements(){if(kills>=1)achievementUnlock("firstKill");if(kills>=50)achievementUnlock("kills50");if(kills>=100)achievementUnlock("kills100");if(wave>=5)achievementUnlock("wave5");if(wave>=10)achievementUnlock("wave10");if(mode==="endless"&&wave>=10)achievementUnlock("endless10");if(score>=10000)achievementUnlock("score10000");const t=achievementData.totals;if(t.barrelKills>=10)achievementUnlock("barrelKills");if(t.sniperHeadshots>=10)achievementUnlock("sniperHeadshots");if(t.pickups>=20)achievementUnlock("pickups");if(t.stalkerKills>=10)achievementUnlock("stalkerKills");if(t.mortarKills>=10)achievementUnlock("mortarKills")}
 function addAchievementProgress(key){achievementData.totals[key]=(achievementData.totals[key]||0)+1;saveAchievementData();checkAchievements()}
 let achievementData=loadAchievementData(),achievementToastQueue=[],achievementToastActive=false,achievementWaveDamaged=false,achievementWaveAwarded=false;
+const dailyChallenges=[{id:"kills30",name:"单局击杀 30 名敌人",target:30},{id:"wave5",name:"到达第 5 波",target:5},{id:"headshots8",name:"狙击爆头 8 次",target:8},{id:"barrel5",name:"油桶击杀 5 名敌人",target:5},{id:"cleanWave",name:"无伤通过一波",target:1},{id:"score8000",name:"单局得分 8000",target:8000},{id:"endless10",name:"无尽模式到达第 10 波",target:10}];
+function dailyDateKey(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function dailyChallengeFor(date){let h=2166136261;for(let i=0;i<date.length;i++)h=Math.imul(h^date.charCodeAt(i),16777619)>>>0;return dailyChallenges[h%dailyChallenges.length]}
+function loadDailyChallenge(){const date=dailyDateKey(),c=dailyChallengeFor(date);try{const v=JSON.parse(localStorage.getItem("neonStrikeDaily")||"null");if(v&&v.date===date&&v.id===c.id)return{date,id:c.id,progress:Math.min(c.target,Math.max(0,Number(v.progress)||0)),target:c.target,completed:!!v.completed}}catch(e){}return{date,id:c.id,progress:0,target:c.target,completed:false}}
+let dailyCleanWave=0,dailyRunStart={headshots:achievementData.totals.sniperHeadshots,barrelKills:achievementData.totals.barrelKills},daily=loadDailyChallenge();
+function saveDailyChallenge(){try{localStorage.setItem("neonStrikeDaily",JSON.stringify(daily))}catch(e){}}
+function refreshDailyChallenge(){const date=dailyDateKey();if(daily.date!==date){daily=loadDailyChallenge();dailyRunStart={headshots:achievementData.totals.sniperHeadshots,barrelKills:achievementData.totals.barrelKills};dailyCleanWave=0}return dailyChallengeFor(daily.date)}
+function startDailyRun(){refreshDailyChallenge();dailyRunStart={headshots:achievementData.totals.sniperHeadshots,barrelKills:achievementData.totals.barrelKills};dailyCleanWave=0;if(!daily.completed)daily.progress=0;saveDailyChallenge()}
+function dailyProgressValue(){const c=dailyChallengeFor(daily.date);if(c.id==="kills30")return kills;if(c.id==="wave5")return mode==="bots"?0:wave;if(c.id==="headshots8")return achievementData.totals.sniperHeadshots-dailyRunStart.headshots;if(c.id==="barrel5")return achievementData.totals.barrelKills-dailyRunStart.barrelKills;if(c.id==="cleanWave")return dailyCleanWave;if(c.id==="score8000")return score;if(c.id==="endless10")return mode==="endless"?wave:0;return 0}
+function finishDailyChallenge(){if(daily.completed)return;daily.completed=true;daily.progress=daily.target;saveDailyChallenge();score+=1000;best=Math.max(best,score);try{localStorage.setItem("neonStrikeBest",best)}catch(e){}say("每日挑战完成 · 奖励 +1000 分",3.2);playTone(880,.14,"triangle",.08);playTone(1320,.2,"sine",.05);achievementUnlock("dailyComplete");updateBest()}
+function updateDailyChallenge(){refreshDailyChallenge();if(daily.completed)return;const value=Math.min(daily.target,Math.max(0,dailyProgressValue()));if(value!==daily.progress){daily.progress=value;saveDailyChallenge()}if(daily.progress>=daily.target)finishDailyChallenge()}
+function updateDailyMenu(){refreshDailyChallenge();const c=dailyChallengeFor(daily.date),el=$("dailyMenu");if(el)el.textContent="今日挑战："+c.name+" · "+daily.progress+"/"+daily.target+(daily.completed?" · 已完成 ✓":"")}
+function updateDailyUI(){refreshDailyChallenge();const c=dailyChallengeFor(daily.date),el=$("dailyHud");if(el)el.textContent="今日挑战："+c.name+" · "+daily.progress+"/"+daily.target+(daily.completed?" · 已完成 ✓":"");updateDailyMenu()}
 
 function loadSettings(){try{const s=JSON.parse(localStorage.getItem("neonStrikeSettings")||"{}");return{sens:Math.min(2,Math.max(.5,Number.isFinite(Number(s.sens))?Number(s.sens):1)),volume:Math.min(1,Math.max(0,Number.isFinite(Number(s.volume))?Number(s.volume):1)),graphics:["low","medium","high"].includes(s.graphics)?s.graphics:"medium",fov:Math.min(100,Math.max(60,Number.isFinite(Number(s.fov))?Number(s.fov):76)),shake:s.shake!==false}}catch(e){return{sens:1,volume:1,graphics:"medium",fov:76,shake:true}}}
 function pixelRatio(){return Math.min(devicePixelRatio||1,settings.graphics==="low"?1:settings.graphics==="high"?2:1.7)}
@@ -101,11 +119,11 @@ function bindSettings(){updateSettingsUI();$("settingsButton").addEventListener(
 function bindAchievements(){renderAchievements();$("achievementsButton").addEventListener("click",()=>{$("card").classList.add("hidden");$("settingsPanel").style.display="none";$("achievementsPanel").style.display="block";renderAchievements()});$("closeAchievements").addEventListener("click",()=>{$("achievementsPanel").style.display="none";$("card").classList.remove("hidden")})}
 function getLeaderboard(){try{const a=JSON.parse(localStorage.getItem("neonStrikeLeaderboard")||"[]");return Array.isArray(a)?a.filter(v=>v&&Number.isFinite(Number(v.score))).slice(0,5):[]}catch(e){return[]}}
 function recordRun(){const entry={score,kills,wave,mode,map,date:new Date().toLocaleDateString("zh-CN")},board=getLeaderboard();board.push(entry);board.sort((a,b)=>Number(b.score)-Number(a.score)||Number(b.wave)-Number(a.wave));const top=board.slice(0,5);try{localStorage.setItem("neonStrikeLeaderboard",JSON.stringify(top))}catch(e){}updateBest();return top.includes(entry)}
-let mode="survival",core=null,map=loadMap(),mapGroup=null;
-function modeName(value){return value==="defense"?"守点防御":value==="bots"?"假人对战":"波次生存"}
+let mode="survival",core=null,map=loadMap(),mapGroup=null,milestone=0;
+function modeName(value){return value==="defense"?"守点防御":value==="bots"?"假人对战":value==="endless"?"无尽模式":"波次生存"}
 function loadMap(){try{const value=localStorage.getItem("neonStrikeMap");return value==="foundry"||value==="frost"?value:"arena"}catch(e){return"arena"}}
 function mapName(value){return value==="frost"?"极光冰原":value==="foundry"?"熔火工坊":"霓虹竞技场"}
-function updateMenuDescription(){if(running||dead)return;const selected=$("mapSelect").value,selectedMode=$("modeSelect").value;$("description").textContent=(selectedMode==="defense"?"守护中央能量核心（500 生命），每波结束恢复 30 生命。核心被摧毁或玩家阵亡即结束；波间强化与 Boss 战照常进行。":selectedMode==="bots"?"击败 5 名假人并抢先完成 15 次击杀。假人会持续重生；玩家阵亡即失败。":"在"+mapName(selected)+"中生存下去。击败敌人收集补给，每波结束后选择强化；每五波迎战强大的 Boss。")+(selected==="foundry"?" 熔岩仅为视觉装饰，可安全通行。":selected==="frost"?" 中央冰湖连接四角冰台，跳台可助你登高；冰面仅为视觉装饰，不影响移速。":"")}
+function updateMenuDescription(){if(running||dead)return;const selected=$("mapSelect").value,selectedMode=$("modeSelect").value;$("description").textContent=(selectedMode==="defense"?"守护中央能量核心（500 生命），每波结束恢复 30 生命。核心被摧毁或玩家阵亡即结束；波间强化与 Boss 战照常进行。":selectedMode==="bots"?"击败 5 名假人并抢先完成 15 次击杀。假人会持续重生；玩家阵亡即失败。":selectedMode==="endless"?"挑战无尽波次，敌人随波次变强；每五波迎战 Boss 并领取里程碑奖励。":"在"+mapName(selected)+"中生存下去。击败敌人收集补给，每波结束后选择强化；每五波迎战强大的 Boss。")+(selected==="foundry"?" 熔岩仅为视觉装饰，可安全通行。":selected==="frost"?" 中央冰湖连接四角冰台，跳台可助你登高；冰面仅为视觉装饰，不影响移速。":"")}
 const weaponSkins={neon:{name:"霓虹",body:0x172532,metal:0x526b7d,glow:0x18dfff},molten:{name:"熔火",body:0x66231c,metal:0xb54d30,glow:0xff581f},aurora:{name:"极光",body:0x174a37,metal:0x9761cf,glow:0x64ffae},gold:{name:"黄金",body:0xb78127,metal:0xffcf55,glow:0xffe27a}},weaponAttachments={none:{name:"无",desc:"标准配置"},extended:{name:"扩容弹匣",desc:"步枪、霰弹枪、电弧枪弹匣 +50%"},laser:{name:"激光瞄具",desc:"腰射散布减半 · 红色激光"},suppressor:{name:"消音器",desc:"开火音量与火光降低 · 假人/射击怪开火间隔 +25%"}},baseMags=weapons.map(w=>w.mag);
 let {skin,attachment}=loadLoadout();
 function loadLoadout(){try{const v=JSON.parse(localStorage.getItem("neonStrikeLoadout")||"{}")||{};return{skin:Object.keys(weaponSkins).includes(v.skin)?v.skin:"neon",attachment:Object.keys(weaponAttachments).includes(v.attachment)?v.attachment:"none"}}catch(e){return{skin:"neon",attachment:"none"}}}
@@ -116,10 +134,10 @@ function applyWeaponLook(){if(!gun||!gun.userData.skinMaterials)return;const s=w
 function bindModes(){
  const mapStyle=document.createElement("style");mapStyle.textContent="#modeMenu{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px 12px}#modeMenu label{display:inline-flex;align-items:center;gap:6px}#mapSelect,#skinSelect,#attachmentSelect{background:#102638;color:#eaf7ff;border:1px solid #55d9ff88;border-radius:5px;padding:8px 12px;font:inherit;cursor:pointer}";document.head.appendChild(mapStyle);
  const style=document.createElement("style");style.textContent="#modeSelect{background:#102638;color:#eaf7ff;border:1px solid #55d9ff88;border-radius:5px;padding:8px 12px;font:inherit;cursor:pointer}#coreHud{display:none;left:50%;bottom:24px;transform:translateX(-50%);width:min(310px,42vw);text-align:center;font-size:14px}#coreTrack{height:11px;margin-top:7px;border:1px solid #b8f7ff88;border-radius:3px;background:#092633;overflow:hidden}#coreFill{height:100%;width:100%;background:#51ebff;transition:width .12s linear}#coreHud.flash{border-color:#ff536e;box-shadow:0 0 22px #ff315b88;color:#ffd9e1}#coreHud.flash #coreFill{filter:brightness(2)}@media(max-width:700px){#coreHud{bottom:116px;width:min(280px,65vw);padding:7px 10px;font-size:12px}}";document.head.appendChild(style);
- const row=document.createElement("p");row.id="modeMenu";row.innerHTML='<label for="modeSelect">游戏模式 <select id="modeSelect"><option value="survival">波次生存</option><option value="defense">守点防御</option><option value="bots">假人对战</option></select></label><label for="mapSelect">地图 <select id="mapSelect" title="熔火工坊的熔岩与极光冰原的冰面仅为视觉装饰，可安全通行"><option value="arena">霓虹竞技场</option><option value="foundry">熔火工坊</option><option value="frost">极光冰原</option></select></label><label for="skinSelect">武器皮肤 <select id="skinSelect"><option value="neon">霓虹（青）</option><option value="molten">熔火</option><option value="aurora">极光</option><option value="gold">黄金</option></select></label><label for="attachmentSelect">配件 <select id="attachmentSelect"><option value="none">无</option><option value="extended">扩容弹匣</option><option value="laser">激光瞄具</option><option value="suppressor">消音器</option></select></label><span id="loadoutInfo" class="small" style="flex-basis:100%;line-height:1.5"></span>';$("start").before(row);
+ const row=document.createElement("p");row.id="modeMenu";row.innerHTML='<label for="modeSelect">游戏模式 <select id="modeSelect"><option value="survival">波次生存</option><option value="defense">守点防御</option><option value="bots">假人对战</option><option value="endless">无尽模式</option></select></label><label for="mapSelect">地图 <select id="mapSelect" title="熔火工坊的熔岩与极光冰原的冰面仅为视觉装饰，可安全通行"><option value="arena">霓虹竞技场</option><option value="foundry">熔火工坊</option><option value="frost">极光冰原</option></select></label><label for="skinSelect">武器皮肤 <select id="skinSelect"><option value="neon">霓虹（青）</option><option value="molten">熔火</option><option value="aurora">极光</option><option value="gold">黄金</option></select></label><label for="attachmentSelect">配件 <select id="attachmentSelect"><option value="none">无</option><option value="extended">扩容弹匣</option><option value="laser">激光瞄具</option><option value="suppressor">消音器</option></select></label><span id="loadoutInfo" class="small" style="flex-basis:100%;line-height:1.5"></span><span id="dailyMenu" class="small" style="flex-basis:100%;line-height:1.5"></span>';$("start").before(row);
  const panel=document.createElement("div");panel.id="coreHud";panel.className="panel";panel.innerHTML='能量核心 <span id="coreHealth">500 / 500</span><div id="coreTrack"><div id="coreFill"></div></div>';hud.appendChild(panel);
  $("mapSelect").value=map;$("modeSelect").addEventListener("change",updateMenuDescription);$("skinSelect").value=skin;$("attachmentSelect").value=attachment;for(const id of ["skinSelect","attachmentSelect"])$(id).addEventListener("change",()=>{if(running){$("skinSelect").value=skin;$("attachmentSelect").value=attachment;return}skin=$("skinSelect").value;attachment=$("attachmentSelect").value;saveLoadout();applyWeaponLook();updateLoadoutUI()});updateLoadoutUI();
- $("mapSelect").addEventListener("change",()=>{if(running){$("mapSelect").value=map;return}try{localStorage.setItem("neonStrikeMap",$("mapSelect").value)}catch(e){}updateMenuDescription()});updateMenuDescription()
+ $("mapSelect").addEventListener("change",()=>{if(running){$("mapSelect").value=map;return}try{localStorage.setItem("neonStrikeMap",$("mapSelect").value)}catch(e){}updateMenuDescription()});updateMenuDescription();updateDailyMenu()
 }
 function init(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0x91bfd0);scene.fog=new THREE.Fog(0x91bfd0,42,115);
@@ -140,7 +158,7 @@ function init(){
  document.addEventListener("mouseup",e=>{if(e.button===0)mouseDown=false;if(e.button===2)aim=false});
  document.addEventListener("contextmenu",e=>e.preventDefault());
  document.addEventListener("wheel",e=>{if(running&&!upgrading)switchWeapon((weaponIndex+(e.deltaY>0?1:4))%5)},{passive:true});
- window.__neon={version:15,state:()=>{const b=enemies.find(e=>e.type==="boss"&&!e.dead);return{touch:touchMode,mode,map,skin,attachment,bots:enemies.filter(e=>e.type==="bot"&&!e.dead).length,botKills,core:core?core.hp:null,wave,sens:settings.sens,skills:{q:Math.max(0,skillCooldowns.q),e:Math.max(0,skillCooldowns.e),f:Math.max(0,skillCooldowns.f)},hp:health,shield,score,kills,enemies:enemies.length,weapon:weaponIndex,barrels:barrels.filter(b=>b.alive).length,phase:phaseName,boss:b?Math.max(0,Math.min(100,b.hp/b.maxHp*100)):null,upgrades:selectedUpgradeCount,achievements:achievementUnlockedCount(),pickups:pickups.filter(p=>p.alive).length}}};
+ window.__neon={version:18,state:()=>{refreshDailyChallenge();const b=enemies.find(e=>e.type==="boss"&&!e.dead);return{touch:touchMode,mode,map,skin,attachment,endless:mode==="endless",milestone,bots:enemies.filter(e=>e.type==="bot"&&!e.dead).length,stalkers:enemies.filter(e=>e.type==="stalker"&&!e.dead).length,mortars:enemies.filter(e=>e.type==="mortar"&&!e.dead).length,botKills,core:core?core.hp:null,wave,sens:settings.sens,skills:{q:Math.max(0,skillCooldowns.q),e:Math.max(0,skillCooldowns.e),f:Math.max(0,skillCooldowns.f)},hp:health,shield,score,kills,enemies:enemies.length,weapon:weaponIndex,barrels:barrels.filter(b=>b.alive).length,phase:phaseName,boss:b?Math.max(0,Math.min(100,b.hp/b.maxHp*100)):null,upgrades:selectedUpgradeCount,achievements:achievementUnlockedCount(),pickups:pickups.filter(p=>p.alive).length,daily:{date:daily.date,id:daily.id,progress:daily.progress,target:daily.target,completed:daily.completed}}}};
  updateBest();animate();
 }
 
@@ -246,12 +264,13 @@ function buildWeapon(){
  const suppressor=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.28,12),dark);suppressor.rotation.x=Math.PI/2;suppressor.position.set(.34,-.27,-1.47);gun.add(suppressor);gun.userData.suppressor=suppressor;applyWeaponLook()
 }
 
+function endlessHealthScale(){return mode==="endless"?1+Math.min(2.5,(wave-1)*.06):1}function endlessSpeedScale(){return mode==="endless"?1+Math.min(.5,(wave-1)*.02):1}function endlessDamageScale(){return mode==="endless"?1+Math.min(1.2,(wave-1)*.04):1}
 function typeColor(type){
- return type==="melee"?0xffa64d:type==="shooter"?0xff4057:type==="drone"?0xc079ff:type==="bomber"?0xffdf32:type==="shield"?0x28eaff:type==="healer"?0x58ff9c:type==="diver"?0xff52ca:0xff315b
+ return type==="melee"?0xffa64d:type==="shooter"?0xff4057:type==="drone"?0xc079ff:type==="bomber"?0xffdf32:type==="shield"?0x28eaff:type==="healer"?0x58ff9c:type==="diver"?0xff52ca:type==="stalker"?0x69eaff:type==="mortar"?0xff8948:0xff315b
 }
 function makeEnemy(type,x,z,elite=false){
  const g=new THREE.Group();g.position.set(x,0,z);
- const color=type==="melee"?materials.orange:type==="shooter"?materials.red:type==="drone"?materials.purple:type==="bomber"?materials.bomber:type==="shield"?materials.shield:type==="healer"?materials.healer:type==="diver"?materials.diver:type==="bot"?materials.cyan:materials.boss;
+ const color=type==="melee"?materials.orange:type==="shooter"?materials.red:type==="drone"?materials.purple:type==="bomber"?materials.bomber:type==="shield"?materials.shield:type==="healer"?materials.healer:type==="diver"?materials.diver:type==="stalker"?materials.stalker:type==="mortar"?materials.mortar:type==="bot"?materials.cyan:materials.boss;
  let body,head=null,core=null,eye=null,shieldMesh=null,healAura=null,eliteRing=null;
  if(type==="bomber"){
   body=new THREE.Mesh(new THREE.SphereGeometry(.72,16,12),color);body.position.y=.8;body.scale.set(1,1.12,.88);body.castShadow=true;g.add(body);
@@ -290,11 +309,12 @@ function makeEnemy(type,x,z,elite=false){
   const crown=new THREE.Mesh(new THREE.OctahedronGeometry(.18,0),new THREE.MeshBasicMaterial({color:0xffe47a}));crown.position.set(0,type==="boss"?3.2:2.55,0);g.add(crown);
  }
  scene.add(g);
- const baseHp=type==="boss"?520:type==="melee"?80:type==="shooter"?62:type==="bomber"?55:type==="shield"?165:type==="healer"?76:type==="diver"?105:48;
- const hp=baseHp*(elite?3:1);
- const enemy={group:g,type,name:type==="bot"?"BOT-"+String(enemies.filter(v=>v.type==="bot").length+1).padStart(2,"0"):null,hp,maxHp:hp,speed:type==="melee"?4.1:type==="bomber"?5.2:type==="boss"?2.7:type==="drone"?2.5:type==="shield"?2.6:type==="healer"?3:type==="diver"?5.8:type==="bot"?3.6:2.2,attack:type==="bot"?1+Math.random():Math.random()*.7,botDodge:0,botStrafe:Math.random()<.5?-1:1,botStrafeTimer:1+Math.random()*2,flash:0,dead:false,deadTime:0,dive:0,bar:createBar(),core,eye,beepTimer:.2,exploded:false,knock:new THREE.Vector3(),elite,shieldMesh,shieldHp:type==="shield"?190*(elite?3:1):0,maxShieldHp:type==="shield"?190*(elite?3:1):0,shieldBroken:false,stun:0,shieldSoundCooldown:0,visualMeshes:[],healTimer:2.5+Math.random()*1.3,diveState:"orbit",diveTimer:0,orbitAngle:Math.random()*Math.PI*2,diveTarget:new THREE.Vector3(),bossPhase:1,lastBossPhase:1,bossState:"idle",bossCooldown:2.2,bossAttackTimer:1.6,bossSummonTimer:7.5,chargeDir:new THREE.Vector3(),chargeTime:0,chargeHit:false};
+ const baseHp=type==="boss"?520:type==="melee"?80:type==="shooter"?62:type==="bomber"?55:type==="shield"?165:type==="healer"?76:type==="diver"?105:type==="stalker"?58:type==="mortar"?92:48;
+ const hp=baseHp*(elite?3:1)*endlessHealthScale();
+ const enemy={group:g,type,name:type==="bot"?"BOT-"+String(enemies.filter(v=>v.type==="bot").length+1).padStart(2,"0"):null,hp,maxHp:hp,speed:(type==="melee"?4.1:type==="bomber"?5.2:type==="boss"?2.7:type==="drone"?2.5:type==="shield"?2.6:type==="healer"?3:type==="diver"?5.8:type==="stalker"?6.8:type==="mortar"?2.1:type==="bot"?3.6:2.2)*endlessSpeedScale(),attack:type==="bot"?1+Math.random():Math.random()*.7,reveal:0,mortarTimer:1.2+Math.random()*1.4,botDodge:0,botStrafe:Math.random()<.5?-1:1,botStrafeTimer:1+Math.random()*2,flash:0,dead:false,deadTime:0,dive:0,bar:createBar(),core,eye,beepTimer:.2,exploded:false,knock:new THREE.Vector3(),elite,shieldMesh,shieldHp:type==="shield"?190*(elite?3:1)*endlessHealthScale():0,maxShieldHp:type==="shield"?190*(elite?3:1)*endlessHealthScale():0,shieldBroken:false,stun:0,shieldSoundCooldown:0,visualMeshes:[],healTimer:2.5+Math.random()*1.3,diveState:"orbit",diveTimer:0,orbitAngle:Math.random()*Math.PI*2,diveTarget:new THREE.Vector3(),bossPhase:1,lastBossPhase:1,bossState:"idle",bossCooldown:2.2,bossAttackTimer:1.6,bossSummonTimer:7.5,chargeDir:new THREE.Vector3(),chargeTime:0,chargeHit:false};
  enemies.push(enemy);scene.add(enemy.bar);enemy.bar.scale.set(type==="boss"?1.5:1,1,1);
  g.traverse(o=>{if(o.isMesh&&o.material){if(Array.isArray(o.material)){o.material=o.material.map(m=>m.clone())}else{o.material=o.material.clone()}const mats=Array.isArray(o.material)?o.material:[o.material];for(const m of mats){if(m.color)o.userData.baseColor=m.color.clone();if(m.emissive)o.userData.baseEmissive=m.emissive.clone();if(m.emissiveIntensity!==undefined)o.userData.baseEmissiveIntensity=m.emissiveIntensity}o.userData.enemy=enemy;enemy.visualMeshes.push(o);enemyMeshes.push(o)}});
+ if(type==="stalker")for(const o of enemy.visualMeshes)if(o!==eye){o.userData.stealth=true;for(const m of Array.isArray(o.material)?o.material:[o.material]){m.transparent=true;m.opacity=.12;m.depthWrite=false}}
  refreshBar(enemy);
  if(type==="boss"){enemy.bar.visible=false;updateBossHUD()}
  return enemy
@@ -311,7 +331,7 @@ function updateBossHUD(){
 
 function targetsCore(e){return !!core&&e.type!=="healer"&&e.type!=="diver"&&e.type!=="bot"}
 function enemyTarget(e){return targetsCore(e)?core.target:camera.position}
-function damageEnemyTarget(e,amount){if(targetsCore(e))damageCore(amount);else damagePlayer(amount)}
+function damageEnemyTarget(e,amount){amount*=endlessDamageScale();if(targetsCore(e))damageCore(amount);else damagePlayer(amount)}
 function resetCore(){
  if(core){scene.remove(core.group);core.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});core=null}
  if(mode==="defense"){
@@ -335,8 +355,8 @@ function damageCore(amount){
 }
 function startGame(){
  applyLoadout();
- mode=$("modeSelect").value==="defense"?"defense":$("modeSelect").value==="bots"?"bots":"survival";botKills=0;const selectedMap=$("mapSelect").value;map=selectedMap==="foundry"||selectedMap==="frost"?selectedMap:"arena";try{localStorage.setItem("neonStrikeMap",map)}catch(e){}
- initAudio();clearEnemies();buildMap();resetCore();overlay.classList.add("hidden");hud.style.display="block";running=true;dead=false;paused=false;health=100;healthMax=100;shield=0;shieldTimer=0;doubleScoreTimer=0;score=0;kills=0;wave=0;rocketMax=4;weapons[3].mag=4;damageBonus=0;moveBonus=0;reloadBonus=0;critChance=0;lifesteal=0;jumpBonus=0;streakWindow=4;barrelBonus=0;skillCooldownBonus=0;skillCooldowns={q:0,e:0,f:0};upgradeLevels={};selectedUpgradeCount=0;phaseValue=.08;phaseTarget=.08;phaseName="黄昏";playerVel.set(0,0,0);verticalVel=0;onGround=true;camera.position.set(0,1.7,34);yaw=0;pitch=0;camera.rotation.set(0,0,0);weapons.forEach(w=>w.ammo=w.mag);weaponIndex=0;rifleView.visible=true;rocketView.visible=false;arcView.visible=false;arcFlash=0;upgradeChoices=[];upgrading=false;$("upgradePanel").style.display="none";$("card").classList.remove("hidden");reloadTimer=0;shotCooldown=0;streakCount=0;streakTimer=0;aim=false;mouseDown=false;shake=0;padCooldown=0;fovKick=0;seenEnemyTypes=new Set();$("streak").classList.remove("show");$("streak").style.opacity=0;beginWave();if(!touchMode)renderer.domElement.requestPointerLock();syncTouchUI();updateHUD()
+ mode=$("modeSelect").value==="defense"?"defense":$("modeSelect").value==="bots"?"bots":$("modeSelect").value==="endless"?"endless":"survival";botKills=0;const selectedMap=$("mapSelect").value;map=selectedMap==="foundry"||selectedMap==="frost"?selectedMap:"arena";try{localStorage.setItem("neonStrikeMap",map)}catch(e){}
+ initAudio();clearEnemies();buildMap();resetCore();overlay.classList.add("hidden");hud.style.display="block";running=true;dead=false;paused=false;health=100;healthMax=100;shield=0;shieldTimer=0;doubleScoreTimer=0;score=0;kills=0;wave=0;milestone=0;rocketMax=4;weapons[3].mag=4;damageBonus=0;moveBonus=0;reloadBonus=0;critChance=0;lifesteal=0;jumpBonus=0;streakWindow=4;barrelBonus=0;skillCooldownBonus=0;skillCooldowns={q:0,e:0,f:0};upgradeLevels={};selectedUpgradeCount=0;phaseValue=.08;phaseTarget=.08;phaseName="黄昏";playerVel.set(0,0,0);verticalVel=0;onGround=true;camera.position.set(0,1.7,34);yaw=0;pitch=0;camera.rotation.set(0,0,0);weapons.forEach(w=>w.ammo=w.mag);weaponIndex=0;rifleView.visible=true;rocketView.visible=false;arcView.visible=false;arcFlash=0;upgradeChoices=[];upgrading=false;$("upgradePanel").style.display="none";$("card").classList.remove("hidden");reloadTimer=0;shotCooldown=0;streakCount=0;streakTimer=0;aim=false;mouseDown=false;shake=0;padCooldown=0;fovKick=0;seenEnemyTypes=new Set();startDailyRun();$("streak").classList.remove("show");$("streak").style.opacity=0;beginWave();if(!touchMode)renderer.domElement.requestPointerLock();syncTouchUI();updateHUD()
 }
 function clearEnemies(){
  for(const e of enemies){scene.remove(e.group);scene.remove(e.bar)}
@@ -344,15 +364,16 @@ function clearEnemies(){
  for(const p of particles)scene.remove(p.mesh);particles=[];
  for(const t of tracers){scene.remove(t.line);t.line.geometry.dispose()}tracers=[];
  for(const s of shockwaves){scene.remove(s.mesh);s.mesh.geometry.dispose()}shockwaves=[];for(const o of orbitalStrikes){scene.remove(o.group);o.group.traverse(v=>{if(v.geometry)v.geometry.dispose();if(v.material)v.material.dispose()})}orbitalStrikes=[];for(const o of orbitalBeams){scene.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose()}orbitalBeams=[];
- for(const p of hostileProjectiles){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose()}hostileProjectiles=[];
+ for(const p of hostileProjectiles){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose()}hostileProjectiles=[];for(const p of mortarShells){scene.remove(p.mesh);p.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}mortarShells=[];for(const w of mortarWarnings){scene.remove(w.group);w.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()})}mortarWarnings=[];
  explosionQueue=[];processingExplosions=false;for(const r of rockets)removeRocket(r);rockets=[];for(const p of pickups)scene.remove(p.group);pickups=[];for(const d of damageNumbers)d.el.remove();damageNumbers=[];resetBarrels();$("bossHud").style.display="none"
 }
 function botSpawnPosition(){for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2,r=25+Math.random()*12,x=THREE.MathUtils.clamp(camera.position.x+Math.cos(a)*r,-44,44),z=THREE.MathUtils.clamp(camera.position.z+Math.sin(a)*r,-44,44);if(Math.hypot(x-camera.position.x,z-camera.position.z)>18&&!blocked(x,z,.6,1.7))return new THREE.Vector3(x,0,z)}return new THREE.Vector3(-42,0,-42)}
 function spawnBots(){for(let i=0;i<5;i++){const p=botSpawnPosition();makeEnemy("bot",p.x,p.z)}}
-function beginWave(){if(mode==="bots"){wave=0;spawnLeft=0;bossSpawnPending=false;resetBarrels();setWeather(Math.random()<.5?"rain":"dust");spawnBots();say("假人对战 · 击杀 15 名假人获胜",3.5);return}wave++;achievementWaveDamaged=false;achievementWaveAwarded=false;checkAchievements();const bossWave=wave%5===0;regularSpawnTotal=bossWave?Math.min(4+Math.floor(wave/5),10):Math.min(5+wave*2,28);
+function grantEndlessMilestone(){if(mode!=="endless"||wave%5||milestone>=wave)return;milestone=wave;const reward=500+wave*100;score+=reward;health=Math.min(healthMax,health+30);shield=Math.min(100,shield+35);shieldTimer=20;weapons.forEach(w=>w.ammo=w.mag);say("里程碑 · 第 "+wave+" 波 · 奖励 +"+reward+" · 生命/护盾/弹药补给",3.5);updateHUD()}
+function beginWave(){if(mode==="bots"){wave=0;spawnLeft=0;bossSpawnPending=false;resetBarrels();setWeather(Math.random()<.5?"rain":"dust");spawnBots();say("假人对战 · 击杀 15 名假人获胜",3.5);return}wave++;achievementWaveDamaged=false;achievementWaveAwarded=false;checkAchievements();const bossWave=wave%5===0;regularSpawnTotal=bossWave?Math.min(4+Math.floor(wave/5),10):Math.min(5+wave*2,28);if(mode==="endless")regularSpawnTotal=Math.min(48,Math.ceil(regularSpawnTotal*(1+Math.min(.8,(wave-1)*.035))));
  spawnLeft=regularSpawnTotal+(bossWave?1:0);bossSpawnPending=bossWave;regularSpawnCount=0;eliteSpawnIndex=Math.floor(Math.random()*regularSpawnTotal);spawnTimer=.8;breakTimer=0;resetBarrels();
  const weather=Math.random()<.5?"rain":"dust";setWeather(weather);
- const weatherName=map==="frost"?(weather==="rain"?"冻雨":"冰尘"):weather==="rain"?"暴雨":"沙尘";say((wave===1?mapName(map)+" · ":"")+(bossWave?"BOSS INCOMING · ":"第 "+wave+" 波开始 · ")+weatherName+(wave===1?(map==="foundry"?" · 熔岩仅为装饰":map==="frost"?" · 冰面仅为装饰":""):""),wave===1?3.4:2.6)
+ const weatherName=map==="frost"?(weather==="rain"?"冻雨":"冰尘"):weather==="rain"?"暴雨":"沙尘";say((wave===1?mapName(map)+" · ":"")+(bossWave?"BOSS INCOMING · ":"第 "+wave+" 波开始 · ")+weatherName+(wave===1?(map==="foundry"?" · 熔岩仅为装饰":map==="frost"?" · 冰面仅为装饰":""):""),wave===1?3.4:2.6);grantEndlessMilestone()
 }
 function chooseEnemyType(){
  if(wave<3){
@@ -361,7 +382,7 @@ function chooseEnemyType(){
  const progress=Math.min(1,(wave-3)/12);
  const weights=[
   ["melee",.29-progress*.10],["shooter",.25-progress*.09],["drone",.2-progress*.08],
-  ["bomber",.10+progress*.02],["shield",.08+progress*.11],["healer",.035+progress*.075],["diver",.045+progress*.075]
+  ["bomber",.10+progress*.02],["shield",.08+progress*.11],["healer",.035+progress*.075],["diver",.045+progress*.075],["stalker",.1],["mortar",wave>=4?.09:0]
  ];
  let total=weights.reduce((s,v)=>s+v[1],0),r=Math.random()*total;
  for(const [type,w] of weights){r-=w;if(r<=0)return type}
@@ -371,7 +392,9 @@ const typeIntro={
  shield:"护盾兵：正面护盾可吸收大量子弹，绕后或引爆油桶击破它。",
  healer:"治疗者：会远离战斗并修复附近敌人，优先将其击杀。",
  diver:"俯冲飞行怪：尖啸锁定后高速俯冲，留意它的扑击路线。",
- bomber:"自爆兵：靠近后会引爆，油桶也能触发连锁爆炸。"
+ bomber:"自爆兵：靠近后会引爆，油桶也能触发连锁爆炸。",
+ stalker:"潜行者：远距离隐形，靠近或受击时显形；守点模式优先突袭能量核心。",
+ mortar:"迫击炮手：中远距离后撤并轰击锁定位置，红圈预警后爆炸；守点模式以核心为落点。"
 };
 function spawnEnemy(){
  const ang=Math.random()*Math.PI*2,r=24+Math.random()*10,x=Math.cos(ang)*r,z=Math.sin(ang)*r;
@@ -492,7 +515,7 @@ function isShieldFront(e,source){
  return (dx/len)*frontX+(dz/len)*frontZ>.36
 }
 function damageEnemy(e,dmg,point,source,hitObject=null,shotWeapon=weaponIndex){
- if(e.dead||core&&dead)return;if(e.type==="bot"){e.botDodge=.9;e.botStrafe=Math.random()<.5?-1:1}const head=!!(hitObject&&hitObject.userData.head);if(head&&shotWeapon===2)addAchievementProgress("sniperHeadshots");const critical=Math.random()<critChance;dmg*=1+damageBonus;if(critical)dmg*=2;spawnDamageNumber(point||e.group.position.clone().add(new THREE.Vector3(0,1,0)),Math.round(dmg),head,critical);if(lifesteal>0)health=Math.min(healthMax,health+dmg*lifesteal);
+ if(e.dead||core&&dead)return;if(e.type==="stalker")e.reveal=1.15;if(e.type==="bot"){e.botDodge=.9;e.botStrafe=Math.random()<.5?-1:1}const head=!!(hitObject&&hitObject.userData.head);if(head&&shotWeapon===2)addAchievementProgress("sniperHeadshots");const critical=Math.random()<critChance;dmg*=1+damageBonus;if(critical)dmg*=2;spawnDamageNumber(point||e.group.position.clone().add(new THREE.Vector3(0,1,0)),Math.round(dmg),head,critical);if(lifesteal>0)health=Math.min(healthMax,health+dmg*lifesteal);
  if(e.type==="shield"&&e.shieldHp>0&&isShieldFront(e,source)){
   const absorbed=Math.min(e.shieldHp,dmg*1.3);e.shieldHp-=absorbed;const spill=Math.max(0,dmg-absorbed/1.3);
   e.hp-=dmg*.055+spill*.55;e.shieldFlash=.16;
@@ -507,15 +530,15 @@ function damageEnemy(e,dmg,point,source,hitObject=null,shotWeapon=weaponIndex){
  if(e.hp<=0)killEnemy(e)
 }
 function killEnemy(e,source=null){
- if(e.dead||core&&dead)return;e.dead=true;e.deadTime=0;e.bar.visible=false;kills++;if(e.type==="bot")botKills++;if(source&&source.achievementSource)addAchievementProgress("barrelKills");if(e.type==="boss")achievementUnlock("bossKill");checkAchievements();
- const base=e.type==="boss"?1500:e.type==="healer"?420:e.type==="shield"?230:e.type==="diver"?250:e.type==="bomber"?150:e.type==="drone"?180:100;
- const reward=base*(e.elite?5:1);score+=Math.round(reward*(doubleScoreTimer>0?2:1));say(e.type==="boss"?"BOSS 击破":"+"+reward,.8);if(e.type==="boss"||e.elite||Math.random()<.24)spawnPickup(e.group.position.clone().add(new THREE.Vector3(0,.8,0)));
+ if(e.dead||core&&dead)return;e.dead=true;if(e.type==="stalker")for(const o of e.visualMeshes)if(o.userData.stealth)for(const m of Array.isArray(o.material)?o.material:[o.material])m.opacity=1;e.deadTime=0;e.bar.visible=false;kills++;if(e.type==="bot")botKills++;if(e.type==="stalker")addAchievementProgress("stalkerKills");if(e.type==="mortar")addAchievementProgress("mortarKills");if(source&&source.achievementSource)addAchievementProgress("barrelKills");if(e.type==="boss")achievementUnlock("bossKill");checkAchievements();
+ const base=e.type==="boss"?1500:e.type==="healer"?420:e.type==="shield"?230:e.type==="diver"?250:e.type==="mortar"?280:e.type==="stalker"?210:e.type==="bomber"?150:e.type==="drone"?180:100;
+ const reward=base*(e.elite?5:1);score+=Math.round(reward*(doubleScoreTimer>0?2:1));say(e.type==="boss"?"BOSS 击破":"+"+reward,.8);const dropChance=e.type==="stalker"?.3:e.type==="mortar"?.32:.24;if(e.type==="boss"||e.elite||Math.random()<dropChance)spawnPickup(e.group.position.clone().add(new THREE.Vector3(0,.8,0)));
  const color=e.elite?0xffd454:typeColor(e.type);spawnBurst(e.group.position.clone().add(new THREE.Vector3(0,1,0)),color,e.elite?30:20);playTone(90,.15,"sawtooth",.06);
  if(e.type==="bomber")explodeBomber(e);if(core&&dead)return;
  streakCount++;streakTimer=streakWindow;if(streakCount>=2){const bonus=50*streakCount;score+=Math.round(bonus*(doubleScoreTimer>0?2:1));const label=streakCount===2?"双杀":streakCount===3?"三杀":streakCount===4?"四杀":streakCount===5?"五杀":"超神";showStreak(label,streakCount);playTone(480+streakCount*100,.22,"triangle",.06);say("连杀奖励 +"+bonus,.8)}
- updateHUD();best=Math.max(best,score);localStorage.setItem("neonStrikeBest",best);updateBest();if(e.type==="boss")updateBossHUD();if(mode==="bots"&&botKills>=15)endGame("botsWin")
+ updateHUD();best=Math.max(best,score);localStorage.setItem("neonStrikeBest",best);updateBest();if(e.type==="boss")updateBossHUD();if(mode==="bots"&&botKills>=15){achievementUnlock("botsWin");endGame("botsWin")}
 }
-function explodeBomber(e){if(e.exploded)return;e.exploded=true;if(core&&!e.dead){e.hp=0;e.dead=true;e.deadTime=0;e.bar.visible=false}queueExplosion(e.group.position.clone().add(new THREE.Vector3(0,.85,0)),4.5,105,35,e)}
+function explodeBomber(e){if(e.exploded)return;e.exploded=true;if(core&&!e.dead){e.hp=0;e.dead=true;e.deadTime=0;e.bar.visible=false}queueExplosion(e.group.position.clone().add(new THREE.Vector3(0,.85,0)),4.5,105,35*endlessDamageScale(),e)}
 function explodeBarrel(b){if(!b||!b.alive)return;b.alive=false;b.dead=true;b.achievementSource=true;b.group.visible=false;queueExplosion(b.group.position.clone(),5.4,150,38,b)}
 function queueExplosion(pos,radius,enemyDamage,playerDamage,source){
  const barrelSource=source&&source.alive!==undefined;explosionQueue.push({pos,radius,enemyDamage:enemyDamage*(1+damageBonus)*(barrelSource?1+barrelBonus:1),playerDamage,source});
@@ -524,11 +547,11 @@ function queueExplosion(pos,radius,enemyDamage,playerDamage,source){
   const ex=explosionQueue.shift(),ep=ex.pos;
   spawnBurst(ep,0xffbf32,42);spawnBurst(ep,0xff482e,25);addShockwave(ep,0xffbd45,ex.radius);playTone(58,.42,"sawtooth",.14);playTone(190,.13,"square",.035);
   const pd=ep.distanceTo(camera.position);if(pd<ex.radius){shake=Math.min(shake+(1-pd/ex.radius)*.65,.8);playerVel.x+=(camera.position.x-ep.x)/(pd||1)*(1-pd/ex.radius)*7;playerVel.z+=(camera.position.z-ep.z)/(pd||1)*(1-pd/ex.radius)*7;damagePlayer(ex.playerDamage*(1-pd/ex.radius))}
-  if(core&&ex.source&&ex.source.type==="bomber"){const cd=ep.distanceTo(core.target);if(cd<ex.radius)damageCore(ex.playerDamage*(1-cd/ex.radius))}
+  if(core&&ex.source&&(ex.source.type==="bomber"||ex.source.type==="mortar")){const cd=ep.distanceTo(core.target);if(cd<ex.radius)damageCore(ex.playerDamage*(1-cd/ex.radius))}
   if(core&&dead){explosionQueue.length=0;break}
   for(const other of [...enemies]){
    if(other===ex.source||other.dead)continue;
-   const d=other.group.position.distanceTo(ep);if(d<ex.radius){const factor=1-d/ex.radius;other.hp-=ex.enemyDamage*factor;other.flash=.2;const dx=other.group.position.x-ep.x,dz=other.group.position.z-ep.z,len=Math.hypot(dx,dz)||1;other.knock.x+=dx/len*(1-factor)*9;other.knock.z+=dz/len*(1-factor)*9;refreshBar(other);if(other.type==="boss")bossHitFlash=.12;if(other.hp<=0)killEnemy(other,ex.source)}
+   const d=other.group.position.distanceTo(ep);if(d<ex.radius){const factor=1-d/ex.radius;other.hp-=ex.enemyDamage*factor;other.flash=.2;if(other.type==="stalker")other.reveal=1.1;const dx=other.group.position.x-ep.x,dz=other.group.position.z-ep.z,len=Math.hypot(dx,dz)||1;other.knock.x+=dx/len*(1-factor)*9;other.knock.z+=dz/len*(1-factor)*9;refreshBar(other);if(other.type==="boss")bossHitFlash=.12;if(other.hp<=0)killEnemy(other,ex.source)}
   }
   for(const b of barrels){if(!b.alive||b===ex.source)continue;if(b.group.position.distanceTo(ep)<ex.radius*.92)explodeBarrel(b)}
  }
@@ -568,17 +591,20 @@ function enemyAI(e,dt){
   const mats=Array.isArray(o.material)?o.material:[o.material];
   for(const m of mats)if(m.color&&o.userData.baseColor){m.color.copy(e.flash>0?new THREE.Color(0xffffff):o.userData.baseColor);if(m.emissive&&o.userData.baseEmissive){m.emissive.copy(e.flash>0?new THREE.Color(0xffffff):o.userData.baseEmissive);if(m.emissiveIntensity!==undefined)m.emissiveIntensity=e.flash>0?2.4:(o.userData.baseEmissiveIntensity||.45)+nightFactor*.55}}
  }
+ if(e.type==="stalker"){e.reveal=Math.max(0,e.reveal-dt);const visible=Math.hypot(camera.position.x-e.group.position.x,camera.position.z-e.group.position.z)<9||e.reveal>0;for(const o of e.visualMeshes)if(o.userData.stealth)for(const m of Array.isArray(o.material)?o.material:[o.material])m.opacity=visible?1:.12}
  if(e.core){const blink=.5+.5*Math.sin(performance.now()*(dist<2.2?25:dist<4?15:8));e.core.material.color.setHex(blink>.5?0xff1728:0x68121b);e.core.scale.setScalar(.8+blink*.55+nightFactor*.55);e.beepTimer-=dt;if(dist<6&&e.beepTimer<=0){playTone(760+Math.max(0,6-dist)*180,.055,"square",.025);e.beepTimer=Math.max(.1,.62-dist*.085)}if(e.type==="bomber"&&dist<2.2){explodeBomber(e);return}}
- if(e.eye){e.eye.scale.setScalar(1+nightFactor*.8);e.eye.material.color.setHex(e.type==="melee"?0xffff6b:0xff2449)}
+ if(e.eye){e.eye.scale.setScalar(1+nightFactor*.8);e.eye.material.color.setHex(e.type==="melee"?0xffff6b:e.type==="stalker"?0x74f5ff:e.type==="mortar"?0xffbd55:0xff2449)}
  if(e.knock.lengthSq()>0.001){moveEnemy(e,e.knock.x*dt,e.knock.z*dt);e.knock.multiplyScalar(Math.max(0,1-dt*6))}
  if(e.stun>0){e.bar.position.set(e.group.position.x,e.group.position.y+(e.type==="boss"?3.5:e.type==="drone"?1.2:2.15),e.group.position.z);e.bar.visible=e.type!=="boss";return}
  let move=0;
  if(e.type==="bot"){e.botDodge=Math.max(0,e.botDodge-dt);e.botStrafeTimer-=dt;if(e.botStrafeTimer<=0){e.botStrafe*=-1;e.botStrafeTimer=1.2+Math.random()*1.8}if(e.attack<=0){e.attack=1.25+Math.random()*.65;enemyShot(e,dist,10)}const approach=dist>12?1:dist<8?-.72:0,side=e.botStrafe*(e.botDodge>0?1.55:.72),mx=dx/dist*approach+dz/dist*side,mz=dz/dist*approach-dx/dist*side,len=Math.hypot(mx,mz)||1,boost=e.botDodge>0?1.75:1;moveEnemy(e,mx/len*e.speed*boost*dt,mz/len*e.speed*boost*dt)}
  else if(e.type==="boss"){bossAI(e,dt,dist,dx,dz)}
+ else if(e.type==="stalker"){move=dist>1.5?1:0;if(dist<1.8&&e.attack<=0){e.attack=.8;e.reveal=.8;damageEnemyTarget(e,25+Math.random()*9)}}
  else if(e.type==="melee"){move=dist>1.5?1:0;if(dist<1.75&&e.attack<=0){e.attack=.85;damageEnemyTarget(e,10+Math.random()*8)}}
  else if(e.type==="shield"){move=dist>2.1?1:0;if(dist<2.2&&e.attack<=0){e.attack=1.05;damageEnemyTarget(e,12+Math.random()*5)}}
  else if(e.type==="bomber"){move=dist>1.65?1:0}
  else if(e.type==="shooter"){move=dist<8?-.7:dist>15?.7:0;if(e.attack<=0){e.attack=1.2+Math.random()*1.2;enemyShot(e,dist,18)}}
+ else if(e.type==="mortar"){move=dist<16?-.8:dist>25?.45:0;e.mortarTimer-=dt;if(e.mortarTimer<=0&&dist<38){e.mortarTimer=3.8+Math.random()*.8;const target=enemyTarget(e).clone();target.y=0;spawnMortarShell(e,target)}}
  else if(e.type==="healer"){healerAI(e,dt,dist)}
  else if(e.type==="diver"){diverAI(e,dt)}
  else{
@@ -622,9 +648,9 @@ function diverAI(e,dt){
   e.diveTimer-=dt;e.group.position.y+=(7.5-e.group.position.y)*Math.min(1,dt*3.5);
   if(e.diveTimer<=0){e.diveState="dive";e.diveTimer=1.28;const vx=e.diveTarget.x-e.group.position.x,vz=e.diveTarget.z-e.group.position.z,len=Math.hypot(vx,vz)||1;e.diveDir=new THREE.Vector3(vx/len,0,vz/len);playTone(230,.12,"sawtooth",.045)}
  }else if(e.diveState==="dive"){
-  const speed=18;e.group.position.x+=e.diveDir.x*speed*dt;e.group.position.z+=e.diveDir.z*speed*dt;e.group.position.y=Math.max(.8,e.group.position.y-8.2*dt);e.diveTimer-=dt;
+  const speed=18*endlessSpeedScale();e.group.position.x+=e.diveDir.x*speed*dt;e.group.position.z+=e.diveDir.z*speed*dt;e.group.position.y=Math.max(.8,e.group.position.y-8.2*dt);e.diveTimer-=dt;
   const hitDist=Math.hypot(camera.position.x-e.group.position.x,camera.position.z-e.group.position.z);
-  if(hitDist<1.75&&e.group.position.y<2.8){damagePlayer(22);playerVel.x+=e.diveDir.x*9;playerVel.z+=e.diveDir.z*9;shake=Math.min(shake+.28,.8);spawnBurst(e.group.position.clone(),0xff63d0,18);e.diveState="recover";e.diveTimer=1.1}
+  if(hitDist<1.75&&e.group.position.y<2.8){damagePlayer(22*endlessDamageScale());playerVel.x+=e.diveDir.x*9;playerVel.z+=e.diveDir.z*9;shake=Math.min(shake+.28,.8);spawnBurst(e.group.position.clone(),0xff63d0,18);e.diveState="recover";e.diveTimer=1.1}
   else if(e.diveTimer<=0||e.group.position.x<-46||e.group.position.x>46||e.group.position.z<-46||e.group.position.z>46){e.diveState="recover";e.diveTimer=1.1}
  }else{
   e.group.position.y+=10*dt;e.diveTimer-=dt;
@@ -634,7 +660,7 @@ function diverAI(e,dt){
 function bossAI(e,dt,dist,dx,dz){
  const hpRatio=e.hp/e.maxHp;const nextPhase=hpRatio<.35?3:hpRatio<.65?2:1;
  if(nextPhase!==e.bossPhase){e.bossPhase=nextPhase;say("BOSS 阶段 "+nextPhase,1.5);playTone(nextPhase===3?760:520,.25,"sawtooth",.06);updateBossHUD()}
- const speed=e.bossPhase===3?4.15:e.bossPhase===2?3.25:2.7;
+ const speed=(e.bossPhase===3?4.15:e.bossPhase===2?3.25:2.7)*endlessSpeedScale();
  if(e.bossState==="stunned"){e.chargeTime-=dt;if(e.chargeTime<=0){e.bossState="idle";e.bossCooldown=1.1}return}
  if(e.bossState==="windup"){
   e.chargeTime-=dt;
@@ -675,9 +701,19 @@ function bossRing(e){
 function summonBossAdds(e){
  const types=["melee","shooter","drone","bomber"];for(let i=0;i<3;i++){const a=Math.random()*Math.PI*2,r=2.4+Math.random()*1.5;makeEnemy(types[Math.floor(Math.random()*types.length)],e.group.position.x+Math.cos(a)*r,e.group.position.z+Math.sin(a)*r)}
 }
+function spawnMortarShell(e,target){
+ const start=e.group.position.clone().add(new THREE.Vector3(0,1.35,0)),flight=1.35,g=10.5,mesh=new THREE.Group(),body=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),new THREE.MeshStandardMaterial({color:0x40231d,emissive:0xff5b20,emissiveIntensity:1.5,metalness:.3,roughness:.4})),glow=new THREE.Mesh(new THREE.SphereGeometry(.11,8,8),new THREE.MeshBasicMaterial({color:0xffd26a}));glow.position.y=.15;mesh.add(body,glow);mesh.position.copy(start);scene.add(mesh);mortarShells.push({mesh,start,target:target.clone(),source:e,time:0,flight,vy:(-start.y+.5*g*flight*flight)/flight,g});playTone(155,.18,"sawtooth",.045);playTone(480,.08,"triangle",.025)
+}
+function createMortarWarning(pos,source){
+ const group=new THREE.Group(),disc=new THREE.Mesh(new THREE.CircleGeometry(3.1,32),new THREE.MeshBasicMaterial({color:0xff193c,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide})),ring=new THREE.Mesh(new THREE.TorusGeometry(3.15,.09,8,40),new THREE.MeshBasicMaterial({color:0xff2848,transparent:true,opacity:.95,depthWrite:false}));disc.rotation.x=-Math.PI/2;ring.rotation.x=Math.PI/2;group.add(disc,ring);group.position.set(pos.x,.045,pos.z);scene.add(group);mortarWarnings.push({group,disc,ring,pos:pos.clone(),source,life:.9,max:.9});playTone(880,.11,"square",.055);playTone(440,.18,"sawtooth",.035)
+}
+function updateMortarEffects(dt){
+ for(let i=mortarShells.length-1;i>=0;i--){const p=mortarShells[i];p.time+=dt;const t=Math.min(1,p.time/p.flight),pos=p.start.clone().lerp(p.target,t);pos.y=Math.max(.04,p.start.y+p.vy*p.time-.5*p.g*p.time*p.time);p.mesh.position.copy(pos);if(p.time>=p.flight){scene.remove(p.mesh);p.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});mortarShells.splice(i,1);createMortarWarning(p.target,p.source)}}
+ for(let i=mortarWarnings.length-1;i>=0;i--){const w=mortarWarnings[i];w.life-=dt;const pulse=.5+.5*Math.sin(performance.now()*.035);w.group.scale.setScalar(.96+pulse*.07);w.ring.material.opacity=.55+pulse*.4;w.disc.material.opacity=.1+pulse*.1;if(w.life<=0){scene.remove(w.group);w.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});mortarWarnings.splice(i,1);queueExplosion(w.pos,3.2,118,30*endlessDamageScale(),w.source)}}
+}
 function spawnHostileProjectile(pos,dir,speed,damage,color){
  const mesh=new THREE.Mesh(new THREE.SphereGeometry(.16,8,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95}));mesh.position.copy(pos);scene.add(mesh);
- hostileProjectiles.push({mesh,vel:dir.clone().normalize().multiplyScalar(speed),damage,color,life:6,radius:.16})
+ hostileProjectiles.push({mesh,vel:dir.clone().normalize().multiplyScalar(speed),damage:damage*endlessDamageScale(),color,life:6,radius:.16})
 }
 function updateHostileProjectiles(dt){
  for(let i=hostileProjectiles.length-1;i>=0;i--){
@@ -693,7 +729,7 @@ function moveEnemy(e,dx,dz){const r=e.type==="boss"?.85:e.type==="bomber"?.62:e.
 function blocked(x,z,r,y=1.7){if(Math.abs(x)>47-r||Math.abs(z)>47-r)return true;return obstacles.some(o=>x+r>o.minX&&x-r<o.maxX&&z+r>o.minZ&&z-r<o.maxZ&&y-1.55<o.maxY&&y-.15>o.minY)}
 function enemyShot(e,dist,damage){const chance=Math.max(.12,.78-dist*.025),from=e.group.position.clone();from.y+=e.type==="drone"?0:.9;const to=enemyTarget(e).clone();to.y-=.1;addTracer(from,to,e.type==="boss"?0xff315b:0xff794a,.16);if(Math.random()<chance)damageEnemyTarget(e,damage*(.7+Math.random()*.6));playTone(300,.04,"sawtooth",.012)}
 function damagePlayer(amount){if(dead)return;if(amount>0)achievementWaveDamaged=true;if(shield>0){const absorbed=Math.min(shield,amount);shield-=absorbed;amount-=absorbed;if(shield<=0){shield=0;shieldTimer=0}}health=Math.max(0,health-amount);damageFlash=1;shake=Math.min(shake+.09,.8);playTone(80,.13,"sawtooth",.05);updateHUD();if(health<=0)endGame()}
-function endGame(reason="player"){if(dead)return;checkAchievements();saveAchievementData();dead=true;running=false;aim=false;upgrading=false;syncTouchUI();$("upgradePanel").style.display="none";$("card").classList.remove("hidden");streakCount=0;streakTimer=0;document.exitPointerLock();best=Math.max(best,score);try{localStorage.setItem("neonStrikeBest",best)}catch(e){}const ranked=recordRun();$("title").textContent=reason==="botsWin"?"对战胜利":mode==="bots"?"对战失败":reason==="core"?"核心失守":"任务结束";$("description").innerHTML=mapName(map)+"<br>"+(mode==="bots"?"假人对战 · 击杀 "+botKills+"/15<br>":mode==="defense"?"守点防御 · "+(reason==="core"?"核心被摧毁":"玩家阵亡")+"<br>":"")+"得分："+score+"　·　击杀："+kills+(mode==="bots"?"":"　·　到达第 "+wave+" 波")+"<br>最高分："+best+(ranked?"<br>本局进入最高分榜！":"");$("instructions").textContent="点击按钮重新进入竞技场";$("start").textContent="重新开始";overlay.classList.remove("hidden");updateHUD()}
+function endGame(reason="player"){if(dead)return;checkAchievements();saveAchievementData();dead=true;running=false;aim=false;upgrading=false;syncTouchUI();$("upgradePanel").style.display="none";$("card").classList.remove("hidden");streakCount=0;streakTimer=0;document.exitPointerLock();best=Math.max(best,score);try{localStorage.setItem("neonStrikeBest",best)}catch(e){}const ranked=recordRun();$("title").textContent=reason==="botsWin"?"对战胜利":mode==="bots"?"对战失败":reason==="core"?"核心失守":"任务结束";$("description").innerHTML=(mode==="endless"?"无尽模式 · ":"")+mapName(map)+"<br>"+(mode==="bots"?"假人对战 · 击杀 "+botKills+"/15<br>":mode==="defense"?"守点防御 · "+(reason==="core"?"核心被摧毁":"玩家阵亡")+"<br>":"")+"得分："+score+"　·　击杀："+kills+(mode==="bots"?"":"　·　到达第 "+wave+" 波")+"<br>最高分："+best+(ranked?"<br>本局进入最高分榜！":"");$("instructions").textContent="点击按钮重新进入竞技场";$("start").textContent="重新开始";overlay.classList.remove("hidden");updateHUD()}
 
 function spawnDamageNumber(pos,value,head=false,critical=false){
  const layer=$("damageLayer");if(damageNumbers.length>=40){damageNumbers.shift().el.remove()}
@@ -741,8 +777,8 @@ function openUpgrade(){
 function chooseUpgrade(index){
  if(!upgrading)return;const id=upgradeChoices[index];if(!id)return;const rare=wave%5===0;applyUpgrade(id,rare);upgrading=false;$("upgradePanel").style.display="none";$("card").classList.remove("hidden");beginWave();paused=true;overlay.classList.remove("hidden");$("title").textContent="准备进入第 "+wave+" 波";$("description").textContent="强化已就绪，点击继续进入竞技场。";$("instructions").textContent="点击下方按钮继续";$("start").textContent="继续游戏";if(!touchMode)try{const req=renderer.domElement.requestPointerLock();if(req&&req.catch)req.catch(()=>{})}catch(e){}updateHUD()
 }
-function updateSkillHUD(){for(const k of ["q","e","f"]){const v=Math.max(0,skillCooldowns[k]),el=$("skill"+k.toUpperCase()),max=skillMax[k]*(1-skillCooldownBonus);el.querySelector("span").textContent=v>0?v.toFixed(1)+"秒":"就绪";el.querySelector("i").style.height=Math.min(100,v/max*100)+"%";const t=$("touch"+k.toUpperCase());if(t){t.classList.toggle("cooldown",v>0);t.querySelector("small").textContent=v>0?v.toFixed(1)+"秒":""}}}function updateHUD(){checkAchievements();$("modeMenu").style.display=running?"none":"";$("modeSelect").disabled=running;$("mapSelect").disabled=running;$("skinSelect").disabled=running;$("attachmentSelect").disabled=running;updateCoreHUD();updateSkillHUD();
- $("health").textContent=Math.ceil(health);$("shield").textContent=shield>0?Math.ceil(shield)+" · "+Math.ceil(shieldTimer)+"秒":"0";$("doubleScore").textContent="双倍星 "+doubleScoreTimer.toFixed(1)+"秒";$("upgradeList").textContent=Object.keys(upgradeLevels).map(id=>upgradePool.find(x=>x.id===id).short+"×"+upgradeLevels[id]).join(" ")||"无";$("score").textContent=score;$("kills").textContent=mode==="bots"?botKills+"/15":kills;$("best").textContent=best;$("waveTitle").textContent=mode==="bots"?"假人对战":"第 "+(wave||1)+" 波";$("remaining").textContent=mode==="bots"?"假人 "+enemies.filter(e=>e.type==="bot"&&!e.dead).length+"/5":"敌人 "+(enemies.filter(e=>!e.dead).length+spawnLeft);
+function updateSkillHUD(){for(const k of ["q","e","f"]){const v=Math.max(0,skillCooldowns[k]),el=$("skill"+k.toUpperCase()),max=skillMax[k]*(1-skillCooldownBonus);el.querySelector("span").textContent=v>0?v.toFixed(1)+"秒":"就绪";el.querySelector("i").style.height=Math.min(100,v/max*100)+"%";const t=$("touch"+k.toUpperCase());if(t){t.classList.toggle("cooldown",v>0);t.querySelector("small").textContent=v>0?v.toFixed(1)+"秒":""}}}function updateHUD(){checkAchievements();updateDailyChallenge();updateDailyUI();$("modeMenu").style.display=running?"none":"";$("modeSelect").disabled=running;$("mapSelect").disabled=running;$("skinSelect").disabled=running;$("attachmentSelect").disabled=running;updateCoreHUD();updateSkillHUD();
+ $("health").textContent=Math.ceil(health);$("shield").textContent=shield>0?Math.ceil(shield)+" · "+Math.ceil(shieldTimer)+"秒":"0";$("doubleScore").textContent="双倍星 "+doubleScoreTimer.toFixed(1)+"秒";$("upgradeList").textContent=Object.keys(upgradeLevels).map(id=>upgradePool.find(x=>x.id===id).short+"×"+upgradeLevels[id]).join(" ")||"无";$("score").textContent=score;$("kills").textContent=mode==="bots"?botKills+"/15":kills;$("best").textContent=best;$("waveTitle").textContent=mode==="bots"?"假人对战":mode==="endless"?"无尽 · 第 "+(wave||1)+" 波 · 下一里程碑 "+((Math.floor((wave||0)/5)+1)*5)+" 波":"第 "+(wave||1)+" 波";$("remaining").textContent=mode==="bots"?"假人 "+enemies.filter(e=>e.type==="bot"&&!e.dead).length+"/5":"敌人 "+(enemies.filter(e=>!e.dead).length+spawnLeft);
  $("phase").textContent=phaseName;$("weather").textContent=map==="frost"?(weatherType==="rain"?"冻雨":"冰尘"):weatherType==="rain"?"雨":"沙尘";
  const w=weapons[weaponIndex];$("weapon").textContent=w.name+" · "+weaponSkins[skin].name+" / "+weaponAttachments[attachment].name;$("ammoCount").textContent=reloadTimer?"装弹中":w.ammo+" / "+w.mag;$("low").style.opacity=health<=25?.45:0;
  $("streakInfo").textContent=streakCount?("连杀 "+streakCount+" · "+streakTimer.toFixed(1)+"秒"):"连杀 0";updateBossHUD()
@@ -808,7 +844,7 @@ function updateMinimap(){
  ctx.fillStyle="#496173";for(const o of obstacles){const a=map(o.minX,o.minZ);ctx.fillRect(a[0],a[1],(o.maxX-o.minX)*scale,(o.maxZ-o.minZ)*scale)}
  for(const b of barrels){if(!b.alive)continue;const [x,y]=map(b.x,b.z);ctx.beginPath();ctx.fillStyle="#ff9b2e";ctx.arc(x,y,4.5,0,Math.PI*2);ctx.fill()}
  for(const p of pickups){if(!p.alive)continue;const [x,y]=map(p.group.position.x,p.group.position.z);ctx.beginPath();ctx.fillStyle="#fff";ctx.arc(x,y,3.2,0,Math.PI*2);ctx.fill()}
- for(const e of enemies){if(e.dead)continue;const [x,y]=map(e.group.position.x,e.group.position.z);ctx.beginPath();ctx.fillStyle=e.elite?"#ffd34f":e.type==="bot"?"#35ffbd":e.type==="melee"?"#ff9d38":e.type==="shooter"?"#ff4057":e.type==="drone"?"#bf75ff":e.type==="bomber"?"#ffdf32":e.type==="shield"?"#29eaff":e.type==="healer"?"#54ff98":e.type==="diver"?"#ff54cb":"#ff1d39";ctx.arc(x,y,e.type==="boss"?7:e.elite?6:4.5,0,Math.PI*2);ctx.fill();if(e.type==="boss"||e.elite){ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke()}}
+ for(const e of enemies){if(e.dead)continue;const [x,y]=map(e.group.position.x,e.group.position.z);ctx.beginPath();ctx.fillStyle=e.elite?"#ffd34f":e.type==="bot"?"#35ffbd":e.type==="melee"?"#ff9d38":e.type==="shooter"?"#ff4057":e.type==="drone"?"#bf75ff":e.type==="bomber"?"#ffdf32":e.type==="shield"?"#29eaff":e.type==="healer"?"#54ff98":e.type==="diver"?"#ff54cb":e.type==="stalker"?"#69eaff":e.type==="mortar"?"#ff8948":"#ff1d39";ctx.arc(x,y,e.type==="boss"?7:e.elite?6:4.5,0,Math.PI*2);ctx.fill();if(e.type==="boss"||e.elite){ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.stroke()}}
  if(core){const [x,y]=map(core.target.x,core.target.z);ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);ctx.fillStyle=core.flash>0?"#ff536e":"#51ebff";ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.fillRect(-6,-6,12,12);ctx.strokeRect(-6,-6,12,12);ctx.restore();ctx.fillStyle="#eaffff";ctx.font="bold 14px Arial";ctx.fillText("核心",x+12,y+5)}
  const [px,py]=map(camera.position.x,camera.position.z);ctx.save();ctx.translate(px,py);ctx.rotate(yaw);ctx.beginPath();ctx.moveTo(0,-9);ctx.lineTo(-6,7);ctx.lineTo(6,7);ctx.closePath();ctx.fillStyle="#8cf6ff";ctx.fill();ctx.strokeStyle="#fff";ctx.lineWidth=1;ctx.stroke();ctx.restore()
 }
@@ -829,9 +865,9 @@ function update(dt){
  if(nextY<=landing&&verticalVel<=0){camera.position.y=landing;verticalVel=0;onGround=true}else{camera.position.y=nextY;onGround=false}
  fovKick=Math.max(0,fovKick-dt*4);shake=settings.shake?Math.max(0,shake-dt*.8):0;gun.position.z+=(0-gun.position.z)*Math.min(1,dt*15);gun.position.y=-.19-Math.min(shake,.12)*.8;pitch+=(0-pitch)*Math.min(.02,dt*.16);
  for(const e of [...enemies]){enemyAI(e,dt);if(core&&dead)return}
- updateHostileProjectiles(dt);if(core&&dead)return;updateRockets(dt);if(core&&dead)return;updateOrbitalStrikes(dt);if(dead||core&&dead)return;updatePickups(dt);updateDamageNumbers(dt);
+ updateHostileProjectiles(dt);if(core&&dead)return;updateMortarEffects(dt);if(core&&dead)return;updateRockets(dt);if(core&&dead)return;updateOrbitalStrikes(dt);if(dead||core&&dead)return;updatePickups(dt);updateDamageNumbers(dt);
  for(let i=enemies.length-1;i>=0;i--)if(enemies[i].dead&&enemies[i].deadTime>1.6&&enemies[i].type!=="bot"){const e=enemies[i];scene.remove(e.group);scene.remove(e.bar);enemies.splice(i,1);enemyMeshes=enemyMeshes.filter(m=>m.userData.enemy!==e)}
- if(spawnLeft>0){spawnTimer-=dt;if(spawnTimer<=0){spawnEnemy();spawnTimer=Math.max(.38,1.1-wave*.025)}}else if(mode!=="bots"&&enemies.every(e=>e.dead)&&!upgrading){if(!breakTimer){if(!achievementWaveDamaged&&!achievementWaveAwarded){achievementWaveAwarded=true;achievementUnlock("cleanWave")}if(core)core.hp=Math.min(core.maxHp,core.hp+30);breakTimer=4;say(core?"区域安全 · 核心修复 +30 · 选择下一波强化":"区域安全 · 选择下一波强化",3)}breakTimer-=dt;if(breakTimer<=0){breakTimer=0;openUpgrade()}}
+ if(spawnLeft>0){spawnTimer-=dt;if(spawnTimer<=0){spawnEnemy();spawnTimer=Math.max(.38,1.1-wave*.025)}}else if(mode!=="bots"&&enemies.every(e=>e.dead)&&!upgrading){if(!breakTimer){if(!achievementWaveDamaged&&!achievementWaveAwarded){achievementWaveAwarded=true;achievementUnlock("cleanWave");dailyCleanWave=1;updateDailyChallenge()}if(core)core.hp=Math.min(core.maxHp,core.hp+30);breakTimer=4;say(core?"区域安全 · 核心修复 +30 · 选择下一波强化":"区域安全 · 选择下一波强化",3)}breakTimer-=dt;if(breakTimer<=0){breakTimer=0;openUpgrade()}}
  for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.life-=dt;p.mesh.position.addScaledVector(p.vel,dt);p.vel.y-=9*dt;p.mesh.material.opacity=Math.max(0,p.life);if(p.life<=0){scene.remove(p.mesh);particles.splice(i,1)}}
  for(let i=tracers.length-1;i>=0;i--){const t=tracers[i];t.life-=dt;t.line.material.opacity=Math.max(0,t.life/t.max);if(t.life<=0){scene.remove(t.line);t.line.geometry.dispose();t.line.material.dispose();tracers.splice(i,1)}}
  for(let i=shockwaves.length-1;i>=0;i--){const s=shockwaves[i];s.life-=dt;const k=1-s.life/s.max;s.mesh.scale.setScalar(.25+k*s.radius*1.45);s.mesh.material.opacity=Math.max(0,s.life/s.max);if(s.life<=0){scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();shockwaves.splice(i,1)}}
